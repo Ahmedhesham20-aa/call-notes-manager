@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Call Notes Manager</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f4f6fb;color:#202b43}
+button,input,textarea,select{font:inherit}
+.login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.card{background:white;padding:30px;border-radius:18px;width:100%;max-width:420px;box-shadow:0 10px 35px #17255412}
+h1,h2{margin-top:0}
+.logo{font-size:27px;font-weight:bold;color:#3159db;margin-bottom:12px}
+.sub{color:#7b8498;margin-bottom:25px}
+input,textarea,select{width:100%;padding:13px;margin:7px 0 15px;border:1px solid #dce1ec;border-radius:9px;background:white}
+textarea{min-height:110px;resize:vertical}
+button{border:0;border-radius:9px;padding:12px 18px;background:#3159db;color:white;cursor:pointer}
+button:hover{opacity:.9}
+.error{color:#d33;font-size:14px}
+#app{display:none}
+.sidebar{position:fixed;right:0;top:0;bottom:0;width:235px;background:#18243e;color:white;padding:25px 15px}
+.sidebar h2{font-size:20px;margin:10px}
+.nav{display:block;width:100%;text-align:right;background:transparent;color:#dbe4fa;margin:8px 0}
+.nav.active,.nav:hover{background:#2e4168}
+.main{margin-right:235px;padding:28px;max-width:1500px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:25px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;margin-bottom:25px}
+.stat{background:white;border-radius:14px;padding:20px;box-shadow:0 3px 12px #00000008}
+.stat small{color:#7b8498}
+.stat strong{display:block;font-size:29px;margin-top:12px;color:#3159db}
+.panel{background:white;padding:22px;border-radius:14px;margin-bottom:20px;box-shadow:0 3px 12px #00000008}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.row{padding:14px;border-bottom:1px solid #edf0f5}
+.badge{display:inline-block;padding:6px 10px;border-radius:20px;background:#edf1ff;color:#3159db;font-size:12px}
+.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.secondary{background:#e9edfa;color:#263b75}
+.danger{background:#d94c58}
+.green{background:#16865c}
+.hidden{display:none!important}
+.empty{text-align:center;color:#929bad;padding:30px}
+@media(max-width:800px){
+.sidebar{position:static;width:100%;padding:12px;display:flex;flex-wrap:wrap;gap:4px}
+.sidebar h2{width:100%}
+.nav{width:auto;flex:1;text-align:center;padding:10px 5px;font-size:13px}
+.main{margin:0;padding:15px}
+.stats{grid-template-columns:repeat(2,1fr)}
+.grid{grid-template-columns:1fr}
+.top{align-items:flex-start}
+}
+</style>
+</head>
+<body>
+
+<div class="login" id="login">
+<div class="card">
+<div class="logo">Call Notes</div>
+<p class="sub">نظام متابعة ملاحظات المكالمات</p>
+<h2>تسجيل الدخول</h2>
+<label>اسم المستخدم</label>
+<input id="username" placeholder="Admin" autocomplete="username">
+<label>كلمة المرور</label>
+<input id="password" type="password" placeholder="كلمة المرور" autocomplete="current-password">
+<button style="width:100%" onclick="loginUser()">دخول إلى النظام</button>
+<p class="error" id="loginError"></p>
+</div>
+</div>
+
+<div id="app">
+<aside class="sidebar">
+<h2>📋 Call Notes</h2>
+<button class="nav active" onclick="showPage('dashboard',this)">🏠 الرئيسية</button>
+<button class="nav" onclick="showPage('employees',this)">👥 الموظفون</button>
+<button class="nav" onclick="showPage('notes',this)">📝 الملاحظات</button>
+<button class="nav" onclick="showPage('add',this)">➕ إضافة ملاحظة</button>
+<button class="nav" onclick="logout()">🚪 تسجيل الخروج</button>
+</aside>
+
+<main class="main">
+<div class="top">
+<div><h2 id="pageTitle">لوحة التحكم</h2><small>إدارة ومتابعة أداء الموظفين</small></div>
+<span class="badge">Admin</span>
+</div>
+
+<section id="dashboard">
+<div class="stats">
+<div class="stat"><small>إجمالي الملاحظات</small><strong id="total">0</strong></div>
+<div class="stat"><small>لم تتم المناقشة</small><strong id="pending">0</strong></div>
+<div class="stat"><small>تمت المناقشة</small><strong id="discussed">0</strong></div>
+<div class="stat"><small>تحتاج متابعة</small><strong id="follow">0</strong></div>
+</div>
+<div class="panel">
+<h3>آخر الملاحظات</h3>
+<div id="recent"></div>
+</div>
+</section>
+
+<section id="employees" class="hidden">
+<div class="panel">
+<h3>إضافة موظف جديد</h3>
+<input id="empName" placeholder="اسم الموظف">
+<button onclick="addEmployee()">إضافة الموظف</button>
+</div>
+<div class="panel">
+<h3>قائمة الموظفين</h3>
+<div id="employeeList"></div>
+</div>
+</section>
+
+<section id="add" class="hidden">
+<div class="panel">
+<h3>تسجيل ملاحظة جديدة</h3>
+<label>الموظف</label>
+<select id="employeeSelect"><option value="">اختر الموظف</option></select>
+<label>تاريخ المكالمة</label>
+<input id="callDate" type="date">
+<label>رقم المكالمة (اختياري)</label>
+<input id="callRef" placeholder="رقم أو مرجع المكالمة">
+<label>نوع الملاحظة</label>
+<select id="category">
+<option value="أسلوب التعامل">أسلوب التعامل</option>
+<option value="نبرة الصوت">نبرة الصوت</option>
+<option value="الالتزام بالسكريبت">الالتزام بالسكريبت</option>
+<option value="نقص المعلومات">نقص المعلومات</option>
+<option value="إغلاق المكالمة">إغلاق المكالمة</option>
+<option value="نقطة إيجابية">نقطة إيجابية</option>
+<option value="أخرى">أخرى</option>
+</select>
+<label>أهمية الملاحظة</
